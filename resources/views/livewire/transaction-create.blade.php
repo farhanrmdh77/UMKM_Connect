@@ -30,7 +30,7 @@
                 <button type="button" wire:click="startNewTransaction"
                         class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold shadow-sm hover:bg-indigo-700 active:scale-[0.98] transition">
                     <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                    + Transaksi Baru
+                    Transaksi Baru
                 </button>
             </div>
         </div>
@@ -56,7 +56,7 @@
                             <button type="button" wire:click="toggleQuickCustomerForm"
                                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 transition">
                                 <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
-                                {{ $showQuickCustomerForm ? 'Tutup Form' : '+ Pelanggan Baru' }}
+                                {{ $showQuickCustomerForm ? 'Tutup Form' : 'Pelanggan Baru' }}
                             </button>
                         @endif
                     </div>
@@ -150,7 +150,7 @@
                                 </div>
                             @else
                                 <div class="text-xs text-slate-500 py-3 text-center">
-                                    Pelanggan tidak ditemukan. Klik <strong>+ Pelanggan Baru</strong> untuk registrasi cepat.
+                                    Pelanggan tidak ditemukan. Klik <strong>Pelanggan Baru</strong> untuk registrasi cepat.
                                 </div>
                             @endif
                         </div>

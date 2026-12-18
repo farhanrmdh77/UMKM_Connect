@@ -8,7 +8,7 @@
         <button wire:click="openCreateModal" type="button"
                 class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold shadow-sm shadow-indigo-100/50 hover:bg-indigo-700 active:scale-[0.99] transition">
             <i data-lucide="user-plus" class="w-4 h-4"></i>
-            + Pelanggan Baru
+            Pelanggan Baru
         </button>
     </div>
 

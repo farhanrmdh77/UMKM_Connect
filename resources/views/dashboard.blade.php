@@ -21,12 +21,12 @@
                     <a href="{{ route('transactions.create') }}"
                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-indigo-700 text-sm font-bold shadow-sm hover:bg-indigo-50 active:scale-[0.98] transition">
                         <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                        + Transaksi Baru
+                        Transaksi Baru
                     </a>
                     <a href="{{ route('customers.index', ['create' => 1]) }}"
                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-500/40 border border-white/25 text-white text-sm font-semibold hover:bg-indigo-500/60 active:scale-[0.98] transition">
                         <i data-lucide="user-plus" class="w-4 h-4"></i>
-                        + Pelanggan Baru
+                        Pelanggan Baru
                     </a>
                 </div>
             </div>
@@ -142,7 +142,7 @@
                 </div>
             @else
                 <div class="px-5 py-10 text-center text-sm text-slate-500">
-                    Belum ada transaksi yang tercatat. Mulai transaksi pertama Anda melalui tombol <strong>+ Transaksi Baru</strong>.
+                    Belum ada transaksi yang tercatat. Mulai transaksi pertama Anda melalui tombol <strong>Transaksi Baru</strong>.
                 </div>
             @endif
         </section>

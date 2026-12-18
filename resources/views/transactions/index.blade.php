@@ -8,7 +8,7 @@
             <a href="{{ route('transactions.create') }}"
                class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold shadow-sm hover:bg-indigo-700 transition">
                 <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                + Transaksi Baru
+                Transaksi Baru
             </a>
         </div>
 
