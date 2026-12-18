@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Jobs\SendEmailReceiptJob;
+use App\Livewire\Concerns\DispatchesValidationAlert;
 use App\Models\Customer;
 use App\Models\Service;
 use App\Models\Transaction;
@@ -17,6 +18,7 @@ use Livewire\Component;
 #[Title('Kasir & Transaksi Baru - UMKM Connect')]
 class TransactionCreate extends Component
 {
+    use DispatchesValidationAlert;
     public string $customerSearch = '';
     public ?int $selectedCustomerId = null;
 
@@ -144,7 +146,7 @@ class TransactionCreate extends Component
 
     public function createQuickCustomer(): void
     {
-        $validated = $this->validate([
+        $validated = $this->validateWithAlert([
             'newCustomerName' => ['required', 'string', 'max:255'],
             'newCustomerWhatsapp' => ['required', 'string', 'min:9', 'max:20'],
             'newCustomerEmail' => ['nullable', 'email', 'max:255'],
@@ -253,13 +255,13 @@ class TransactionCreate extends Component
     public function checkout(): void
     {
         if (! $this->selectedCustomerId) {
-            $this->addError('checkout', 'Pilih atau daftarkan pelanggan terlebih dahulu sebelum memproses transaksi.');
+            $this->addErrorWithAlert('checkout', 'Pilih atau daftarkan pelanggan terlebih dahulu sebelum memproses transaksi.');
 
             return;
         }
 
         if (empty($this->cart)) {
-            $this->addError('checkout', 'Pilih minimal satu layanan ke dalam keranjang transaksi.');
+            $this->addErrorWithAlert('checkout', 'Pilih minimal satu layanan ke dalam keranjang transaksi.');
 
             return;
         }

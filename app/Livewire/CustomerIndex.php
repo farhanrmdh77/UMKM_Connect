@@ -2,7 +2,9 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\DispatchesValidationAlert;
 use App\Models\Customer;
+use App\Services\CustomerDeletionService;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -14,7 +16,7 @@ use Livewire\WithPagination;
 #[Title('Pelanggan CRM - UMKM Connect')]
 class CustomerIndex extends Component
 {
-    use WithPagination;
+    use DispatchesValidationAlert, WithPagination;
 
     #[Url(as: 'q')]
     public string $search = '';
@@ -31,6 +33,8 @@ class CustomerIndex extends Component
     public string $birth_date = '';
 
     public ?int $selectedCustomerId = null;
+    public ?string $feedbackMessage = null;
+    public string $feedbackType = 'success';
 
     public function mount(): void
     {
@@ -76,7 +80,7 @@ class CustomerIndex extends Component
 
     public function saveCustomer(): void
     {
-        $validated = $this->validate([
+        $validated = $this->validateWithAlert([
             'name' => ['required', 'string', 'max:255'],
             'whatsapp_number' => ['required', 'string', 'min:9', 'max:20'],
             'email' => ['nullable', 'email', 'max:255'],
@@ -101,29 +105,29 @@ class CustomerIndex extends Component
         if ($this->editingCustomerId) {
             $customer = Customer::findOrFail($this->editingCustomerId);
             $customer->update($payload);
-            session()->flash('success', "Data pelanggan {$customer->name} berhasil diperbarui.");
+            $this->feedbackType = 'success';
+            $this->feedbackMessage = "Data pelanggan {$customer->name} berhasil diperbarui.";
         } else {
             $customer = Customer::create($payload);
             $this->selectedCustomerId = $customer->id;
-            session()->flash('success', "Pelanggan baru {$customer->name} berhasil didaftarkan.");
+            $this->feedbackType = 'success';
+            $this->feedbackMessage = "Pelanggan baru {$customer->name} berhasil didaftarkan.";
         }
 
         $this->closeModal();
     }
 
-    public function deleteCustomer(int $customerId): void
+    public function deleteCustomer(int $customerId, CustomerDeletionService $deletionService): void
     {
         $customer = Customer::findOrFail($customerId);
+        $result = $deletionService->deleteWithNotification($customer);
 
-        if ($customer->transactions()->exists()) {
-            session()->flash('error', "Pelanggan {$customer->name} memiliki riwayat transaksi sehingga tidak dapat dihapus.");
-
-            return;
+        if ($this->selectedCustomerId === $customerId) {
+            $this->selectedCustomerId = null;
         }
 
-        $name = $customer->name;
-        $customer->delete();
-        session()->flash('success', "Pelanggan {$name} berhasil dihapus.");
+        $this->feedbackType = $result['flash_type'];
+        $this->feedbackMessage = $result['message'];
     }
 
     public function selectRow(int $customerId): void

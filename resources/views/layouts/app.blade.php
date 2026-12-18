@@ -359,6 +359,7 @@
         </aside>
     </div>
 
+    <x-validation-alert-payload />
     @livewireScripts
     @stack('scripts')
 </body>

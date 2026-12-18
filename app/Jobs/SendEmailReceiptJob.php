@@ -24,7 +24,7 @@ class SendEmailReceiptJob implements ShouldQueue
             ->with(['store', 'customer', 'user'])
             ->find($this->transactionId);
 
-        if (! $transaction || ! $transaction->store || ! $transaction->customer) {
+        if (! $transaction || ! $transaction->store || ! $transaction->customer || $transaction->customer->trashed()) {
             return;
         }
 

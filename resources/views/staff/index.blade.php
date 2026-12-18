@@ -94,7 +94,10 @@
                                                 </button>
                                             </form>
                                             @if($member->transactions_count === 0)
-                                                <form method="POST" action="{{ route('staff.destroy', $member) }}" onsubmit="return confirm('Hapus akun {{ $member->name }}?')">
+                                                <form method="POST"
+                                                      action="{{ route('staff.destroy', $member) }}"
+                                                      data-swal-title="Hapus Akun Staf?"
+                                                      data-swal-confirm="Hapus akun {{ $member->name }}?">
                                                     @csrf
                                                     @method('DELETE')
                                                     <button type="submit" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 text-xs font-semibold hover:bg-rose-100 transition">

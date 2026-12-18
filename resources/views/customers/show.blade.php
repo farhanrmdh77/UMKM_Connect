@@ -10,11 +10,30 @@
                     <p class="text-xs text-slate-500">Detail akumulasi poin, status tier loyalitas, dan riwayat transaksi</p>
                 </div>
             </div>
-            <a href="{{ route('transactions.create', ['customer_id' => $customer->id]) }}"
-               class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold shadow-sm shadow-indigo-100/50 hover:bg-indigo-700 transition">
-                <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                Transaksi untuk {{ $customer->name }}
-            </a>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('transactions.create', ['customer_id' => $customer->id]) }}"
+                   class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold shadow-sm shadow-indigo-100/50 hover:bg-indigo-700 transition">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    Transaksi untuk {{ $customer->name }}
+                </a>
+                @php
+                    $deleteConfirm = $customer->email
+                        ? "Hapus akun pelanggan {$customer->name}? Notifikasi penghapusan akan dikirim ke {$customer->email}."
+                        : "Hapus akun pelanggan {$customer->name}?";
+                @endphp
+                <form method="POST"
+                      action="{{ route('customers.destroy', $customer) }}"
+                      data-swal-title="Hapus Akun Pelanggan?"
+                      data-swal-confirm="{{ $deleteConfirm }}">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit"
+                            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-semibold hover:bg-rose-100 transition">
+                        <i data-lucide="trash-2" class="w-4 h-4" aria-hidden="true"></i>
+                        Hapus Akun
+                    </button>
+                </form>
+            </div>
         </div>
 
         {{-- Customer Summary Card --}}

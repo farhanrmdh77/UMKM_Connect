@@ -31,5 +31,7 @@
             {{ $slot }}
         </div>
     </div>
+
+    <x-validation-alert-payload />
 </body>
 </html>

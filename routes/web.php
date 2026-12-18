@@ -26,6 +26,7 @@ Route::middleware(['auth'])->group(function () {
 
         Route::get('/customers', CustomerIndex::class)->name('customers.index');
         Route::get('/customers/{customer}', [CustomerController::class, 'show'])->name('customers.show');
+        Route::delete('/customers/{customer}', [CustomerController::class, 'destroy'])->name('customers.destroy');
 
         Route::get('/transactions/create', TransactionCreate::class)->name('transactions.create');
         Route::get('/transactions', [TransactionController::class, 'index'])->name('transactions.index');

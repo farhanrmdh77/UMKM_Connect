@@ -81,7 +81,10 @@
                                                     class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-indigo-50 hover:text-indigo-600 transition">
                                                 Edit
                                             </button>
-                                            <form method="POST" action="{{ route('services.destroy', $service) }}" onsubmit="return confirm('Hapus layanan {{ $service->name }}?')">
+                                            <form method="POST"
+                                                  action="{{ route('services.destroy', $service) }}"
+                                                  data-swal-title="Hapus Layanan?"
+                                                  data-swal-confirm="Hapus layanan {{ $service->name }}?">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 text-xs font-semibold hover:bg-rose-100 transition">

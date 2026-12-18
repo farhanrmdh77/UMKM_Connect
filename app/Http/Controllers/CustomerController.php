@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Customer;
+use App\Services\CustomerDeletionService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 class CustomerController extends Controller
@@ -25,5 +27,14 @@ class CustomerController extends Controller
             'totalSpent' => $totalSpent,
             'visitCount' => $visitCount,
         ]);
+    }
+
+    public function destroy(Customer $customer, CustomerDeletionService $deletionService): RedirectResponse
+    {
+        $result = $deletionService->deleteWithNotification($customer);
+
+        return redirect()
+            ->route('customers.index')
+            ->with($result['flash_type'], $result['message']);
     }
 }

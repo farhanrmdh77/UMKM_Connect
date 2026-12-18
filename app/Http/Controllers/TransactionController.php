@@ -54,7 +54,11 @@ class TransactionController extends Controller
     {
         $transaction->load('customer');
 
-        if (! $transaction->customer || empty($transaction->customer->email)) {
+        if (! $transaction->customer || $transaction->customer->trashed()) {
+            return back()->with('error', 'Akun pelanggan pada transaksi ini telah dihapus.');
+        }
+
+        if (empty($transaction->customer->email)) {
             return back()->with('error', 'Pelanggan pada transaksi ini belum memiliki alamat email.');
         }
 

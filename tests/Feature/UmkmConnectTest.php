@@ -7,6 +7,7 @@ use App\Jobs\SendEmailReceiptJob;
 use App\Livewire\CustomerIndex;
 use App\Livewire\TransactionCreate;
 use App\Mail\BroadcastPromoMail;
+use App\Mail\CustomerAccountDeletedMail;
 use App\Mail\DigitalReceiptMail;
 use App\Models\Broadcast;
 use App\Models\Customer;
@@ -458,5 +459,104 @@ class UmkmConnectTest extends TestCase
         $this->assertDatabaseHas('users', ['email' => 'kasir@umkm.com', 'role' => 'cashier']);
         $this->assertDatabaseHas('users', ['email' => 'owner2@umkm.com', 'role' => 'owner']);
         $this->assertGreaterThanOrEqual(2, Store::count());
+    }
+
+    public function test_delete_customer_soft_deletes_even_with_transactions_and_sends_email_notification(): void
+    {
+        Mail::fake();
+
+        $customer = Customer::create([
+            'store_id' => $this->store1->id,
+            'name' => 'Pelanggan Dihapus',
+            'whatsapp_number' => '6281299990001',
+            'email' => 'hapus@test.com',
+            'total_points' => 300,
+        ]);
+
+        $tx = Transaction::create([
+            'store_id' => $this->store1->id,
+            'customer_id' => $customer->id,
+            'user_id' => $this->cashier1->id,
+            'invoice_code' => 'INV-DEL-001',
+            'service_detail' => [
+                ['service_id' => $this->service1->id, 'name' => 'Deep Clean Sepatu', 'price' => 75000, 'qty' => 1, 'points_reward' => 25, 'subtotal' => 75000],
+            ],
+            'subtotal' => 75000,
+            'points_used' => 0,
+            'discount_amount' => 0,
+            'total_paid' => 75000,
+            'points_earned' => 25,
+        ]);
+
+        $this->actingAs($this->cashier1);
+
+        Livewire::test(CustomerIndex::class)
+            ->call('deleteCustomer', $customer->id)
+            ->assertHasNoErrors();
+
+        $this->assertSoftDeleted('customers', ['id' => $customer->id]);
+        $this->assertDatabaseHas('transactions', ['id' => $tx->id, 'customer_id' => $customer->id]);
+        $this->assertEquals('Pelanggan Dihapus', $tx->fresh()->customer->name);
+
+        Mail::assertSent(CustomerAccountDeletedMail::class, function (CustomerAccountDeletedMail $mail): bool {
+            return $mail->hasTo('hapus@test.com') && $mail->customerName === 'Pelanggan Dihapus';
+        });
+    }
+
+    public function test_delete_customer_from_profile_route_enforces_tenant_isolation_and_skips_email_when_blank(): void
+    {
+        Mail::fake();
+
+        $ownCustomer = Customer::create([
+            'store_id' => $this->store1->id,
+            'name' => 'Tanpa Email',
+            'whatsapp_number' => '6281299990002',
+            'email' => null,
+            'total_points' => 50,
+        ]);
+
+        $otherStoreCustomer = Customer::create([
+            'store_id' => $this->store2->id,
+            'name' => 'Pelanggan Toko Lain',
+            'whatsapp_number' => '6281299990003',
+            'email' => 'tokolain@test.com',
+            'total_points' => 100,
+        ]);
+
+        $this->actingAs($this->owner1);
+
+        $this->delete("/customers/{$otherStoreCustomer->id}")->assertNotFound();
+        $this->assertDatabaseHas('customers', ['id' => $otherStoreCustomer->id, 'deleted_at' => null]);
+
+        $this->delete("/customers/{$ownCustomer->id}")->assertRedirect('/customers');
+        $this->assertSoftDeleted('customers', ['id' => $ownCustomer->id]);
+
+        Mail::assertNothingSent();
+    }
+
+    public function test_livewire_and_blade_validation_errors_emit_sweet_alert_payloads(): void
+    {
+        $this->actingAs($this->owner1);
+
+        Livewire::test(CustomerIndex::class)
+            ->call('openCreateModal')
+            ->set('name', '')
+            ->set('whatsapp_number', '123')
+            ->call('saveCustomer')
+            ->assertHasErrors(['name', 'whatsapp_number'])
+            ->assertDispatched('validation-alert');
+
+        Livewire::test(TransactionCreate::class)
+            ->call('checkout')
+            ->assertHasErrors(['checkout'])
+            ->assertDispatched('validation-alert');
+
+        $response = $this->from('/services')->followingRedirects()->post('/services', [
+            'name' => '',
+            'price' => -10,
+            'points_reward' => -1,
+        ]);
+
+        $response->assertOk()->assertSee('id="swal-validation-payload"', false);
     }
 }

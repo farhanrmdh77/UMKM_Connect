@@ -12,7 +12,7 @@
             </div>
 
             <div class="flex items-center gap-2">
-                @if($transaction->customer?->email)
+                @if($transaction->customer && ! $transaction->customer->trashed() && $transaction->customer->email)
                     <form method="POST" action="{{ route('transactions.resend-receipt', $transaction) }}">
                         @csrf
                         <button type="submit"
@@ -52,9 +52,14 @@
                 <div class="grid grid-cols-2 gap-4 rounded-xl bg-slate-50 p-4 text-xs">
                     <div>
                         <div class="text-slate-500">Pelanggan</div>
-                        <div class="font-bold text-slate-900 mt-0.5">{{ $transaction->customer?->name }}</div>
+                        <div class="font-bold text-slate-900 mt-0.5">
+                            {{ $transaction->customer?->name }}
+                            @if($transaction->customer?->trashed())
+                                <span class="text-[11px] font-normal text-slate-400">(Akun dihapus)</span>
+                            @endif
+                        </div>
                         <div class="text-slate-600">{{ $transaction->customer?->whatsapp_number }}</div>
-                        @if($transaction->customer?->email)
+                        @if($transaction->customer && ! $transaction->customer->trashed() && $transaction->customer->email)
                             <div class="text-slate-500">{{ $transaction->customer->email }}</div>
                         @endif
                     </div>
