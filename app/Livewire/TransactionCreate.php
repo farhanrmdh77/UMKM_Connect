@@ -21,6 +21,7 @@ class TransactionCreate extends Component
     use DispatchesValidationAlert;
     public string $customerSearch = '';
     public ?int $selectedCustomerId = null;
+    public bool $isWalkIn = false;
 
     public bool $showQuickCustomerForm = false;
     public string $newCustomerName = '';
@@ -34,10 +35,12 @@ class TransactionCreate extends Component
 
     public bool $redeemPoints = false;
     public int $pointsToUse = 0;
+    public string $paymentMethod = 'cash';
 
     public ?int $completedTransactionId = null;
     public ?string $completedInvoiceCode = null;
     public bool $completedReceiptQueued = false;
+    public bool $completedIsWalkIn = false;
 
     public function mount(): void
     {
@@ -54,7 +57,7 @@ class TransactionCreate extends Component
             return null;
         }
 
-        return Customer::with('store:id,point_value_idr,vip_points_threshold')
+        return Customer::with('store:id,point_value_idr,vip_points_threshold,vip_spent_threshold')
             ->find($this->selectedCustomerId);
     }
 
@@ -125,15 +128,28 @@ class TransactionCreate extends Component
     {
         $customer = Customer::findOrFail($customerId);
         $this->selectedCustomerId = $customer->id;
+        $this->isWalkIn = false;
         $this->customerSearch = '';
         $this->redeemPoints = false;
         $this->pointsToUse = 0;
         $this->showQuickCustomerForm = false;
     }
 
+    public function selectWalkIn(): void
+    {
+        $this->isWalkIn = true;
+        $this->selectedCustomerId = null;
+        $this->customerSearch = '';
+        $this->redeemPoints = false;
+        $this->pointsToUse = 0;
+        $this->showQuickCustomerForm = false;
+        $this->resetValidation();
+    }
+
     public function clearCustomer(): void
     {
         $this->selectedCustomerId = null;
+        $this->isWalkIn = false;
         $this->redeemPoints = false;
         $this->pointsToUse = 0;
     }
@@ -157,14 +173,23 @@ class TransactionCreate extends Component
             'newCustomerEmail.email' => 'Format email tidak valid.',
         ]);
 
+        $normalizedWa = Customer::normalizeWhatsapp($validated['newCustomerWhatsapp']);
+
+        if (Customer::whatsappExistsInCurrentStore($normalizedWa)) {
+            $this->addErrorWithAlert('newCustomerWhatsapp', 'Nomor WhatsApp ini sudah terdaftar di toko Anda. Silakan pilih dari pencarian.');
+
+            return;
+        }
+
         $customer = Customer::create([
             'name' => trim($validated['newCustomerName']),
-            'whatsapp_number' => Customer::normalizeWhatsapp($validated['newCustomerWhatsapp']),
+            'whatsapp_number' => $normalizedWa,
             'email' => $validated['newCustomerEmail'] !== '' ? trim($validated['newCustomerEmail']) : null,
             'birth_date' => $validated['newCustomerBirthDate'] !== '' ? $validated['newCustomerBirthDate'] : null,
         ]);
 
         $this->selectedCustomerId = $customer->id;
+        $this->isWalkIn = false;
         $this->showQuickCustomerForm = false;
         $this->newCustomerName = '';
         $this->newCustomerWhatsapp = '';
@@ -254,8 +279,8 @@ class TransactionCreate extends Component
 
     public function checkout(): void
     {
-        if (! $this->selectedCustomerId) {
-            $this->addErrorWithAlert('checkout', 'Pilih atau daftarkan pelanggan terlebih dahulu sebelum memproses transaksi.');
+        if (! $this->isWalkIn && ! $this->selectedCustomerId) {
+            $this->addErrorWithAlert('checkout', 'Pilih pelanggan terdaftar, mode Pelanggan Umum (Walk-in), atau daftarkan pelanggan baru.');
 
             return;
         }
@@ -266,15 +291,22 @@ class TransactionCreate extends Component
             return;
         }
 
+        $paymentMethod = array_key_exists($this->paymentMethod, Transaction::PAYMENT_METHODS)
+            ? $this->paymentMethod
+            : 'cash';
+
         $user = auth()->user();
         $store = $user->store;
         $pointValueIdr = max(1, (int) ($store?->point_value_idr ?? 100));
 
-        $result = DB::transaction(function () use ($user, $pointValueIdr): array {
-            $customer = Customer::query()
-                ->where('store_id', $user->store_id)
-                ->lockForUpdate()
-                ->findOrFail($this->selectedCustomerId);
+        $result = DB::transaction(function () use ($user, $pointValueIdr, $paymentMethod): array {
+            $customer = null;
+            if (! $this->isWalkIn && $this->selectedCustomerId) {
+                $customer = Customer::query()
+                    ->where('store_id', $user->store_id)
+                    ->lockForUpdate()
+                    ->findOrFail($this->selectedCustomerId);
+            }
 
             $serviceIds = array_keys($this->cart);
             $dbServices = Service::query()
@@ -297,7 +329,7 @@ class TransactionCreate extends Component
                 $qty = max(1, (int) $item['qty']);
                 $price = (float) $dbService->price;
                 $lineSubtotal = $price * $qty;
-                $linePoints = ((int) $dbService->points_reward) * $qty;
+                $linePoints = $customer ? (((int) $dbService->points_reward) * $qty) : 0;
 
                 $serviceDetails[] = [
                     'service_id' => $dbService->id,
@@ -319,7 +351,7 @@ class TransactionCreate extends Component
             $pointsUsed = 0;
             $discountAmount = 0.0;
 
-            if ($this->redeemPoints && $customer->total_points > 0 && $subtotal > 0) {
+            if ($customer && $this->redeemPoints && $customer->total_points > 0 && $subtotal > 0) {
                 $maxBySubtotal = (int) floor($subtotal / $pointValueIdr);
                 $maxAllowed = max(0, min($customer->total_points, $maxBySubtotal));
                 $pointsUsed = max(0, min((int) $this->pointsToUse, $maxAllowed));
@@ -330,7 +362,7 @@ class TransactionCreate extends Component
 
             $transaction = Transaction::create([
                 'store_id' => $user->store_id,
-                'customer_id' => $customer->id,
+                'customer_id' => $customer?->id,
                 'user_id' => $user->id,
                 'invoice_code' => Transaction::generateInvoiceCode($user->store_id),
                 'service_detail' => $serviceDetails,
@@ -338,19 +370,27 @@ class TransactionCreate extends Component
                 'points_used' => $pointsUsed,
                 'discount_amount' => $discountAmount,
                 'total_paid' => $totalPaid,
+                'payment_method' => $paymentMethod,
                 'points_earned' => $pointsEarned,
             ]);
 
-            $newBalance = max(0, ($customer->total_points - $pointsUsed) + $pointsEarned);
+            if ($customer) {
+                $newBalance = max(0, ($customer->total_points - $pointsUsed) + $pointsEarned);
+                $newLifetime = max((int) $customer->lifetime_points, (int) $customer->total_points) + $pointsEarned;
+                $newTotalSpent = (float) $customer->total_spent + $totalPaid;
 
-            $customer->forceFill([
-                'total_points' => $newBalance,
-                'last_visit_at' => now(),
-            ])->save();
+                $customer->forceFill([
+                    'total_points' => $newBalance,
+                    'lifetime_points' => $newLifetime,
+                    'total_spent' => $newTotalSpent,
+                    'last_visit_at' => now(),
+                ])->save();
+            }
 
             return [
                 'transaction' => $transaction,
-                'hasEmail' => ! empty($customer->email),
+                'hasEmail' => $customer !== null && ! empty($customer->email),
+                'isWalkIn' => $customer === null,
             ];
         });
 
@@ -364,10 +404,13 @@ class TransactionCreate extends Component
         $this->completedTransactionId = $transaction->id;
         $this->completedInvoiceCode = $transaction->invoice_code;
         $this->completedReceiptQueued = $result['hasEmail'];
+        $this->completedIsWalkIn = $result['isWalkIn'];
 
         $this->cart = [];
         $this->redeemPoints = false;
         $this->pointsToUse = 0;
+        $this->paymentMethod = 'cash';
+        $this->isWalkIn = false;
         unset($this->selectedCustomer);
     }
 
@@ -376,10 +419,13 @@ class TransactionCreate extends Component
         $this->completedTransactionId = null;
         $this->completedInvoiceCode = null;
         $this->completedReceiptQueued = false;
+        $this->completedIsWalkIn = false;
         $this->selectedCustomerId = null;
+        $this->isWalkIn = false;
         $this->cart = [];
         $this->redeemPoints = false;
         $this->pointsToUse = 0;
+        $this->paymentMethod = 'cash';
         $this->customerSearch = '';
         $this->serviceSearch = '';
     }

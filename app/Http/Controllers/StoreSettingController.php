@@ -42,6 +42,7 @@ class StoreSettingController extends Controller
             'smtp_encryption' => ['nullable', Rule::in(['tls', 'ssl'])],
             'point_value_idr' => ['required', 'integer', 'min:1', 'max:100000'],
             'vip_points_threshold' => ['required', 'integer', 'min:10', 'max:1000000'],
+            'vip_spent_threshold' => ['nullable', 'integer', 'min:0', 'max:100000000'],
         ]);
 
         $smtpHost = isset($validated['smtp_host']) ? trim($validated['smtp_host']) : null;
@@ -59,6 +60,7 @@ class StoreSettingController extends Controller
             'smtp_encryption' => $validated['smtp_encryption'] ?? null,
             'point_value_idr' => $validated['point_value_idr'],
             'vip_points_threshold' => $validated['vip_points_threshold'],
+            'vip_spent_threshold' => $validated['vip_spent_threshold'] ?? $store->vip_spent_threshold ?? 300000,
         ];
 
         if (! empty($validated['smtp_password'])) {

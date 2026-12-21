@@ -51,18 +51,24 @@
             <section class="rounded-2xl bg-white border border-slate-200/80 p-5 sm:p-6 shadow-sm shadow-indigo-100/50 space-y-4">
                 <h2 class="text-base font-bold text-slate-900">Aturan Poin Loyalitas</h2>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Nilai Tukar 1 Poin (Rp) *</label>
                         <input type="number" name="point_value_idr" value="{{ old('point_value_idr', $store->point_value_idr) }}" min="1" required
                                class="w-full rounded-xl border-slate-200 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                        <p class="text-[11px] text-slate-500 mt-1">Misal: 100 berarti 100 poin bernilai potongan Rp 10.000.</p>
+                        <p class="text-[11px] text-slate-500 mt-1">Misal: 100 berarti 100 poin = potongan Rp 10.000.</p>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Batas Minimal Poin Member VIP *</label>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Batas Poin Member VIP *</label>
                         <input type="number" name="vip_points_threshold" value="{{ old('vip_points_threshold', $store->vip_points_threshold) }}" min="10" required
                                class="w-full rounded-xl border-slate-200 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                        <p class="text-[11px] text-slate-500 mt-1">Digunakan untuk badge VIP &amp; segmentasi broadcast email VIP.</p>
+                        <p class="text-[11px] text-slate-500 mt-1">Akumulasi poin seumur hidup (tidak turun saat tukar poin).</p>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Batas Total Belanja VIP (Rp)</label>
+                        <input type="number" name="vip_spent_threshold" value="{{ old('vip_spent_threshold', $store->vip_spent_threshold ?? 300000) }}" min="0" step="10000"
+                               class="w-full rounded-xl border-slate-200 text-sm focus:border-indigo-500 focus:ring-indigo-500">
+                        <p class="text-[11px] text-slate-500 mt-1">Misal: 300000 (isi 0 jika VIP hanya berdasarkan poin).</p>
                     </div>
                 </div>
             </section>

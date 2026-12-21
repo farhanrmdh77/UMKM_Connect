@@ -5,11 +5,37 @@
                 <h1 class="text-xl font-extrabold text-slate-900">Riwayat Transaksi</h1>
                 <p class="text-xs text-slate-600 mt-1">Daftar seluruh transaksi kasir, rincian poin loyalitas, dan cetak ulang nota digital.</p>
             </div>
-            <a href="{{ route('transactions.create') }}"
-               class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold shadow-sm hover:bg-indigo-700 transition">
-                <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                Transaksi Baru
-            </a>
+            <div class="flex flex-wrap items-center gap-2">
+                @if(auth()->user()?->isOwner())
+                    @if($hasTransactions ?? false)
+                        <form method="POST"
+                              action="{{ route('transactions.reset') }}"
+                              data-swal-title="Reset Semua Riwayat Transaksi?"
+                              data-swal-confirm="Seluruh riwayat transaksi toko Anda akan dihapus permanen dan saldo poin seluruh pelanggan akan direset ke 0."
+                              data-swal-confirm-text="Ya, Reset Semua">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit"
+                                    class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-semibold hover:bg-rose-100 transition">
+                                <i data-lucide="rotate-ccw" class="w-4 h-4" aria-hidden="true"></i>
+                                Reset Riwayat
+                            </button>
+                        </form>
+                    @else
+                        <button type="button"
+                                disabled
+                                class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-400 text-sm font-semibold cursor-not-allowed">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4" aria-hidden="true"></i>
+                            Reset Riwayat
+                        </button>
+                    @endif
+                @endif
+                <a href="{{ route('transactions.create') }}"
+                   class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold shadow-sm hover:bg-indigo-700 transition">
+                    <i data-lucide="plus-circle" class="w-4 h-4" aria-hidden="true"></i>
+                    Transaksi Baru
+                </a>
+            </div>
         </div>
 
         {{-- Filters --}}
@@ -59,12 +85,13 @@
                                         <div class="text-[11px] text-slate-500">{{ $tx->created_at?->format('d M Y, H:i') }}</div>
                                     </td>
                                     <td class="px-5 py-3.5">
-                                        <div class="font-semibold text-slate-900">{{ $tx->customer?->name ?? '-' }}</div>
-                                        <div class="text-xs text-slate-500">{{ $tx->customer?->whatsapp_number }}</div>
+                                        <div class="font-semibold text-slate-900">{{ $tx->customer?->name ?? 'Pelanggan Umum' }}</div>
+                                        <div class="text-xs text-slate-500">{{ $tx->customer?->whatsapp_number ?? 'Walk-in' }}</div>
                                     </td>
                                     <td class="px-5 py-3.5 text-slate-600">{{ $tx->user?->name ?? '-' }}</td>
                                     <td class="px-5 py-3.5 text-right whitespace-nowrap">
                                         <div class="font-bold text-slate-900">Rp {{ number_format((float)$tx->total_paid, 0, ',', '.') }}</div>
+                                        <div class="text-[11px] text-slate-500">{{ $tx->paymentMethodLabel() }}</div>
                                         @if($tx->discount_amount > 0)
                                             <div class="text-[11px] text-emerald-600">Diskon Rp {{ number_format((float)$tx->discount_amount, 0, ',', '.') }}</div>
                                         @endif
@@ -76,7 +103,11 @@
                                         <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold">+{{ $tx->points_earned }}</span>
                                     </td>
                                     <td class="px-5 py-3.5 text-center whitespace-nowrap">
-                                        @if($tx->receipt_sent_at)
+                                        @if(! $tx->customer_id)
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold">
+                                                Walk-in
+                                            </span>
+                                        @elseif($tx->receipt_sent_at)
                                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold">
                                                 Terkirim
                                             </span>

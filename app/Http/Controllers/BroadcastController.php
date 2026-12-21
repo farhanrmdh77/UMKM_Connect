@@ -16,11 +16,12 @@ class BroadcastController extends Controller
     {
         $store = $request->user()->store;
         $vipThreshold = $store?->vip_points_threshold ?? 1000;
+        $vipSpentThreshold = $store?->vip_spent_threshold ?? 300000;
 
         $segmentCounts = [
             Broadcast::SEGMENT_ALL => Customer::query()->emailable()->count(),
-            Broadcast::SEGMENT_INACTIVE_30_DAYS => Customer::query()->emailable()->segment(Broadcast::SEGMENT_INACTIVE_30_DAYS, $vipThreshold)->count(),
-            Broadcast::SEGMENT_VIP => Customer::query()->emailable()->segment(Broadcast::SEGMENT_VIP, $vipThreshold)->count(),
+            Broadcast::SEGMENT_INACTIVE_30_DAYS => Customer::query()->emailable()->segment(Broadcast::SEGMENT_INACTIVE_30_DAYS, $vipThreshold, $vipSpentThreshold)->count(),
+            Broadcast::SEGMENT_VIP => Customer::query()->emailable()->segment(Broadcast::SEGMENT_VIP, $vipThreshold, $vipSpentThreshold)->count(),
         ];
 
         $broadcasts = Broadcast::query()

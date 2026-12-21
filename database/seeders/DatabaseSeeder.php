@@ -254,11 +254,14 @@ class DatabaseSeeder extends Seeder
                 'points_used' => $row['points_used'],
                 'discount_amount' => $row['discount_amount'],
                 'total_paid' => $row['total_paid'],
+                'payment_method' => 'cash',
                 'points_earned' => $row['points_earned'],
                 'receipt_sent_at' => $row['customer']->email ? $row['at'] : null,
                 'created_at' => $row['at'],
                 'updated_at' => $row['at'],
             ]);
+
+            $row['customer']->increment('total_spent', (float) $row['total_paid']);
         }
 
         Broadcast::create([

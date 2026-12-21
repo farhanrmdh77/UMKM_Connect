@@ -40,7 +40,7 @@
                     'all' => 'Semua',
                     'active' => 'Aktif (≤30 Hari)',
                     'inactive_30_days' => 'Pasif (>30 Hari)',
-                    'vip' => 'VIP (≥' . number_format($vipThreshold) . ' Poin)',
+                    'vip' => 'VIP (≥' . number_format($vipThreshold) . ' Pt' . ($vipSpentThreshold > 0 ? ' / Rp ' . number_format($vipSpentThreshold, 0, ',', '.') : '') . ')',
                 ] as $key => $label)
                     <button type="button"
                             wire:click="$set('segment', '{{ $key }}')"
@@ -86,6 +86,9 @@
                                     </a>
                                     <div class="text-xs text-slate-500 mt-0.5">
                                         {{ $customer->transactions_count }} transaksi
+                                        @if((float) $customer->total_spent > 0)
+                                            &bull; Rp {{ number_format((float) $customer->total_spent, 0, ',', '.') }}
+                                        @endif
                                         @if($customer->birth_date)
                                             &bull; Lahir {{ $customer->birth_date->format('d M') }}
                                         @endif

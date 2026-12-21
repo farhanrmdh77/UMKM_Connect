@@ -95,6 +95,12 @@ class CustomerIndex extends Component
 
         $normalizedWa = Customer::normalizeWhatsapp($validated['whatsapp_number']);
 
+        if (Customer::whatsappExistsInCurrentStore($normalizedWa, $this->editingCustomerId)) {
+            $this->addErrorWithAlert('whatsapp_number', 'Nomor WhatsApp ini sudah terdaftar pada pelanggan lain di toko Anda.');
+
+            return;
+        }
+
         $payload = [
             'name' => trim($validated['name']),
             'whatsapp_number' => $normalizedWa,
@@ -149,10 +155,11 @@ class CustomerIndex extends Component
     {
         $store = auth()->user()->store;
         $vipThreshold = $store?->vip_points_threshold ?? 1000;
+        $vipSpentThreshold = $store?->vip_spent_threshold ?? 300000;
         $search = trim($this->search);
 
         $customers = Customer::query()
-            ->with('store:id,vip_points_threshold')
+            ->with('store:id,vip_points_threshold,vip_spent_threshold')
             ->withCount('transactions')
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($sub) use ($search): void {
@@ -170,8 +177,8 @@ class CustomerIndex extends Component
                         });
                 });
             })
-            ->when($this->segment === 'inactive_30_days', fn ($q) => $q->segment('inactive_30_days', $vipThreshold))
-            ->when($this->segment === 'vip', fn ($q) => $q->segment('vip', $vipThreshold))
+            ->when($this->segment === 'inactive_30_days', fn ($q) => $q->segment('inactive_30_days', $vipThreshold, $vipSpentThreshold))
+            ->when($this->segment === 'vip', fn ($q) => $q->segment('vip', $vipThreshold, $vipSpentThreshold))
             ->orderByDesc('last_visit_at')
             ->orderByDesc('id')
             ->paginate(12);
@@ -179,6 +186,7 @@ class CustomerIndex extends Component
         return view('livewire.customer-index', [
             'customers' => $customers,
             'vipThreshold' => $vipThreshold,
+            'vipSpentThreshold' => $vipSpentThreshold,
         ]);
     }
 }

@@ -60,13 +60,15 @@
 
             <div class="rounded-2xl bg-white border border-slate-200/80 p-5 shadow-sm shadow-indigo-100/50">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Omzet Hari Ini</span>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Omzet Keseluruhan</span>
                     <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
                         <i data-lucide="wallet" class="w-4 h-4"></i>
                     </div>
                 </div>
-                <div class="mt-3 text-2xl font-extrabold text-slate-900">Rp {{ number_format($todayRevenue, 0, ',', '.') }}</div>
-                <div class="mt-1 text-xs text-slate-500">Total pembayaran bersih</div>
+                <div class="mt-3 text-2xl font-extrabold text-slate-900">Rp {{ number_format($totalRevenue, 0, ',', '.') }}</div>
+                <div class="mt-1 text-xs text-slate-500">
+                    Hari ini: <span class="font-semibold text-slate-700">Rp {{ number_format($todayRevenue, 0, ',', '.') }}</span>
+                </div>
             </div>
         </section>
 
@@ -120,8 +122,8 @@
                                         {{ $tx->invoice_code }}
                                     </td>
                                     <td class="px-5 py-3.5">
-                                        <div class="font-semibold text-slate-900">{{ $tx->customer?->name ?? '-' }}</div>
-                                        <div class="text-xs text-slate-500">{{ $tx->customer?->whatsapp_number }}</div>
+                                        <div class="font-semibold text-slate-900">{{ $tx->customer?->name ?? 'Pelanggan Umum' }}</div>
+                                        <div class="text-xs text-slate-500">{{ $tx->customer?->whatsapp_number ?? 'Walk-in' }}</div>
                                     </td>
                                     <td class="px-5 py-3.5 text-slate-600">{{ $tx->user?->name ?? '-' }}</td>
                                     <td class="px-5 py-3.5 text-right font-bold text-slate-900 whitespace-nowrap">

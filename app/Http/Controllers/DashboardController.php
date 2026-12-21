@@ -34,6 +34,7 @@ class DashboardController extends Controller
 
         $todayTransactionsCount = (int) ($todayStats->tx_count ?? 0);
         $todayRevenue = (float) ($todayStats->total_revenue ?? 0);
+        $totalRevenue = (float) Transaction::query()->sum('total_paid');
 
         // Weekly visit & revenue trend (last 7 days)
         $startDate = now()->subDays(6)->startOfDay();
@@ -68,6 +69,7 @@ class DashboardController extends Controller
             'totalCustomersCount' => $totalCustomersCount,
             'todayTransactionsCount' => $todayTransactionsCount,
             'todayRevenue' => $todayRevenue,
+            'totalRevenue' => $totalRevenue,
             'chartLabels' => $chartLabels,
             'chartVisits' => $chartVisits,
             'chartRevenues' => $chartRevenues,

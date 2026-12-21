@@ -338,7 +338,7 @@
                                 @foreach($latestPanelTransactions as $panelTx)
                                     <a href="{{ route('transactions.show', $panelTx) }}" class="block p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50/70 border border-slate-100 transition">
                                         <div class="flex items-center justify-between gap-2">
-                                            <span class="text-xs font-semibold text-slate-900 truncate">{{ $panelTx->customer?->name ?? 'Pelanggan' }}</span>
+                                            <span class="text-xs font-semibold text-slate-900 truncate">{{ $panelTx->customer?->name ?? 'Pelanggan Umum (Walk-in)' }}</span>
                                             <span class="text-xs font-bold text-indigo-600 shrink-0">Rp {{ number_format((float)$panelTx->total_paid, 0, ',', '.') }}</span>
                                         </div>
                                         <div class="flex items-center justify-between gap-2 mt-1 text-[11px] text-slate-500">

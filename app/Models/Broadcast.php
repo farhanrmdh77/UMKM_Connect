@@ -40,7 +40,7 @@ class Broadcast extends Model
         return [
             self::SEGMENT_ALL => 'Semua Pelanggan (Memiliki Email)',
             self::SEGMENT_INACTIVE_30_DAYS => 'Pelanggan Pasif (> 30 Hari Tidak Berkunjung)',
-            self::SEGMENT_VIP => 'Pelanggan VIP (Poin Tinggi)',
+            self::SEGMENT_VIP => 'Pelanggan VIP (Poin / Belanja Tinggi)',
         ];
     }
 

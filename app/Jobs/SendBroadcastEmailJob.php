@@ -32,13 +32,14 @@ class SendBroadcastEmailJob implements ShouldQueue
 
         $store = $broadcast->store;
         $vipThreshold = $store->vip_points_threshold ?? 1000;
+        $vipSpentThreshold = $store->vip_spent_threshold ?? 300000;
         $sentCount = 0;
 
         try {
             Customer::withoutGlobalScopes()
                 ->where('store_id', $store->id)
                 ->emailable()
-                ->segment($broadcast->target_segment, $vipThreshold)
+                ->segment($broadcast->target_segment, $vipThreshold, $vipSpentThreshold)
                 ->chunkById(100, function ($customers) use ($mailer, $store, $broadcast, &$sentCount): void {
                     foreach ($customers as $customer) {
                         $mailer->send(

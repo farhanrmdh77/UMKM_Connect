@@ -20,14 +20,27 @@ class Customer extends Model
         'email',
         'birth_date',
         'total_points',
+        'lifetime_points',
+        'total_spent',
         'last_visit_at',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Customer $customer): void {
+            if ((int) ($customer->lifetime_points ?? 0) < (int) ($customer->total_points ?? 0)) {
+                $customer->lifetime_points = (int) $customer->total_points;
+            }
+        });
+    }
 
     protected function casts(): array
     {
         return [
             'birth_date' => 'date',
             'total_points' => 'integer',
+            'lifetime_points' => 'integer',
+            'total_spent' => 'decimal:2',
             'last_visit_at' => 'datetime',
         ];
     }
@@ -40,19 +53,21 @@ class Customer extends Model
     public function getLoyaltyTierAttribute(): string
     {
         $vipThreshold = $this->store?->vip_points_threshold ?? 1000;
+        $vipSpentThreshold = $this->store?->vip_spent_threshold ?? 300000;
+        $effectiveLifetime = max((int) $this->lifetime_points, (int) $this->total_points);
 
-        if ($this->total_points >= $vipThreshold) {
+        if ($effectiveLifetime >= $vipThreshold || ($vipSpentThreshold > 0 && (float) $this->total_spent >= $vipSpentThreshold)) {
             return 'VIP';
         }
 
-        if ($this->total_points >= 300) {
+        if ($effectiveLifetime >= 300) {
             return 'Silver';
         }
 
         return 'Bronze';
     }
 
-    public function scopeSegment(Builder $query, string $segment, int $vipThreshold = 1000): Builder
+    public function scopeSegment(Builder $query, string $segment, int $vipThreshold = 1000, int $vipSpentThreshold = 300000): Builder
     {
         return match ($segment) {
             'inactive_30_days' => $query->where(function (Builder $q): void {
@@ -62,9 +77,24 @@ class Customer extends Model
                         $sub->whereNull('last_visit_at')->where('created_at', '<=', $cutoff);
                     });
             }),
-            'vip' => $query->where('total_points', '>=', $vipThreshold),
+            'vip' => $query->where(function (Builder $q) use ($vipThreshold, $vipSpentThreshold): void {
+                $q->where('lifetime_points', '>=', $vipThreshold)
+                    ->orWhere('total_points', '>=', $vipThreshold);
+
+                if ($vipSpentThreshold > 0) {
+                    $q->orWhere('total_spent', '>=', $vipSpentThreshold);
+                }
+            }),
             default => $query,
         };
+    }
+
+    public static function whatsappExistsInCurrentStore(string $normalizedWa, ?int $ignoreId = null): bool
+    {
+        return static::query()
+            ->where('whatsapp_number', $normalizedWa)
+            ->when($ignoreId, fn (Builder $q) => $q->where('id', '!=', $ignoreId))
+            ->exists();
     }
 
     public function scopeEmailable(Builder $query): Builder

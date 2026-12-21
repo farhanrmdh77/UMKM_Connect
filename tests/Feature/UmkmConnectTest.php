@@ -559,4 +559,217 @@ class UmkmConnectTest extends TestCase
 
         $response->assertOk()->assertSee('id="swal-validation-payload"', false);
     }
+
+    public function test_dashboard_displays_all_time_total_revenue_for_active_store(): void
+    {
+        $cust1 = Customer::create([
+            'store_id' => $this->store1->id,
+            'name' => 'Pelanggan Toko 1',
+            'whatsapp_number' => '628111222333',
+            'total_points' => 0,
+        ]);
+
+        $cust2 = Customer::create([
+            'store_id' => $this->store2->id,
+            'name' => 'Pelanggan Toko 2',
+            'whatsapp_number' => '628444555666',
+            'total_points' => 0,
+        ]);
+
+        $oldTx = Transaction::create([
+            'store_id' => $this->store1->id,
+            'customer_id' => $cust1->id,
+            'user_id' => $this->owner1->id,
+            'invoice_code' => 'INV-OLD-001',
+            'service_detail' => [['name' => 'Deep Clean', 'qty' => 1, 'price' => 120000, 'subtotal' => 120000]],
+            'subtotal' => 120000,
+            'points_used' => 0,
+            'discount_amount' => 0,
+            'total_paid' => 120000,
+            'points_earned' => 10,
+        ]);
+        $oldTx->forceFill(['created_at' => now()->subDays(10)])->saveQuietly();
+
+        Transaction::create([
+            'store_id' => $this->store1->id,
+            'customer_id' => $cust1->id,
+            'user_id' => $this->owner1->id,
+            'invoice_code' => 'INV-NEW-001',
+            'service_detail' => [['name' => 'Fast Clean', 'qty' => 1, 'price' => 45000, 'subtotal' => 45000]],
+            'subtotal' => 45000,
+            'points_used' => 0,
+            'discount_amount' => 0,
+            'total_paid' => 45000,
+            'points_earned' => 5,
+        ]);
+
+        Transaction::create([
+            'store_id' => $this->store2->id,
+            'customer_id' => $cust2->id,
+            'user_id' => $this->owner2->id,
+            'invoice_code' => 'INV-S2-001',
+            'service_detail' => [['name' => 'Haircut', 'qty' => 1, 'price' => 500000, 'subtotal' => 500000]],
+            'subtotal' => 500000,
+            'points_used' => 0,
+            'discount_amount' => 0,
+            'total_paid' => 500000,
+            'points_earned' => 20,
+        ]);
+
+        $this->actingAs($this->owner1);
+
+        $this->get('/dashboard')
+            ->assertOk()
+            ->assertSee('Omzet Keseluruhan')
+            ->assertSee('Rp 165.000')
+            ->assertSee('Rp 45.000');
+    }
+
+    public function test_only_owner_can_reset_store_transaction_history_and_customer_points(): void
+    {
+        $cust1 = Customer::create([
+            'store_id' => $this->store1->id,
+            'name' => 'Member Toko 1',
+            'whatsapp_number' => '628111333444',
+            'total_points' => 250,
+            'last_visit_at' => now(),
+        ]);
+
+        $cust2 = Customer::create([
+            'store_id' => $this->store2->id,
+            'name' => 'Member Toko 2',
+            'whatsapp_number' => '628222444555',
+            'total_points' => 500,
+            'last_visit_at' => now(),
+        ]);
+
+        $tx1 = Transaction::create([
+            'store_id' => $this->store1->id,
+            'customer_id' => $cust1->id,
+            'user_id' => $this->owner1->id,
+            'invoice_code' => 'INV-RST-001',
+            'service_detail' => [['name' => 'Wash', 'qty' => 1, 'price' => 50000, 'subtotal' => 50000]],
+            'subtotal' => 50000,
+            'points_used' => 0,
+            'discount_amount' => 0,
+            'total_paid' => 50000,
+            'points_earned' => 10,
+        ]);
+
+        $tx2 = Transaction::create([
+            'store_id' => $this->store2->id,
+            'customer_id' => $cust2->id,
+            'user_id' => $this->owner2->id,
+            'invoice_code' => 'INV-RST-002',
+            'service_detail' => [['name' => 'Cut', 'qty' => 1, 'price' => 75000, 'subtotal' => 75000]],
+            'subtotal' => 75000,
+            'points_used' => 0,
+            'discount_amount' => 0,
+            'total_paid' => 75000,
+            'points_earned' => 15,
+        ]);
+
+        // Cashier cannot see button or call reset route
+        $this->actingAs($this->cashier1);
+        $this->get('/transactions')->assertOk()->assertDontSee('Reset Riwayat');
+        $this->delete('/transactions/reset')->assertForbidden();
+        $this->assertDatabaseHas('transactions', ['id' => $tx1->id]);
+
+        // Owner resets only their own store's transactions & points
+        $this->actingAs($this->owner1);
+        $this->get('/transactions')->assertOk()->assertSee('Reset Riwayat');
+        $this->delete('/transactions/reset')->assertRedirect('/transactions');
+
+        $this->assertDatabaseMissing('transactions', ['id' => $tx1->id]);
+        $this->assertDatabaseHas('transactions', ['id' => $tx2->id]);
+
+        $cust1->refresh();
+        $cust2->refresh();
+        $this->assertEquals(0, $cust1->total_points);
+        $this->assertNull($cust1->last_visit_at);
+        $this->assertEquals(500, $cust2->total_points);
+        $this->assertNotNull($cust2->last_visit_at);
+    }
+
+    public function test_walkin_pos_checkout_and_payment_method_work_without_customer_or_email(): void
+    {
+        Bus::fake([SendEmailReceiptJob::class]);
+
+        $this->actingAs($this->cashier1);
+
+        // Cashier can add service first BEFORE choosing Walk-in or Member (<30s flow)
+        Livewire::test(TransactionCreate::class)
+            ->call('addService', $this->service1->id)
+            ->call('selectWalkIn')
+            ->set('paymentMethod', 'qris')
+            ->call('checkout')
+            ->assertHasNoErrors();
+
+        $tx = Transaction::withoutGlobalScopes()->where('store_id', $this->store1->id)->latest('id')->first();
+        $this->assertNotNull($tx);
+        $this->assertNull($tx->customer_id);
+        $this->assertEquals(75000.00, (float) $tx->total_paid);
+        $this->assertEquals(0, $tx->points_earned);
+        $this->assertEquals('qris', $tx->payment_method);
+
+        Bus::assertNotDispatched(SendEmailReceiptJob::class);
+
+        $this->get('/transactions')->assertOk()->assertSee('Pelanggan Umum')->assertSee('QRIS');
+        $this->get("/transactions/{$tx->id}")->assertOk()->assertSee('Pelanggan Umum (Walk-in)');
+    }
+
+    public function test_whatsapp_uniqueness_is_enforced_per_store_and_vip_persists_after_redeeming_points(): void
+    {
+        Customer::create([
+            'store_id' => $this->store1->id,
+            'name' => 'Member Pertama',
+            'whatsapp_number' => '6281234500001',
+            'total_points' => 1100,
+            'lifetime_points' => 1100,
+            'total_spent' => 100000,
+        ]);
+
+        // Same WhatsApp in Store 2 is allowed (multi-tenant isolation)
+        Customer::create([
+            'store_id' => $this->store2->id,
+            'name' => 'Member Toko Lain',
+            'whatsapp_number' => '6281234500001',
+            'total_points' => 0,
+        ]);
+
+        $this->actingAs($this->cashier1);
+
+        // Duplicate normalized WA in Store 1 is rejected in both CRM and Quick POS
+        Livewire::test(CustomerIndex::class)
+            ->call('openCreateModal')
+            ->set('name', 'Member Duplikat')
+            ->set('whatsapp_number', '081234500001')
+            ->call('saveCustomer')
+            ->assertHasErrors(['whatsapp_number'])
+            ->assertDispatched('validation-alert');
+
+        Livewire::test(TransactionCreate::class)
+            ->call('toggleQuickCustomerForm')
+            ->set('newCustomerName', 'Duplikat POS')
+            ->set('newCustomerWhatsapp', '081234500001')
+            ->call('createQuickCustomer')
+            ->assertHasErrors(['newCustomerWhatsapp'])
+            ->assertDispatched('validation-alert');
+
+        // Redeeming points reduces active total_points below threshold, yet lifetime_points keeps VIP tier
+        $vip = Customer::where('whatsapp_number', '6281234500001')->firstOrFail();
+
+        Livewire::test(TransactionCreate::class)
+            ->call('selectCustomer', $vip->id)
+            ->call('addService', $this->service1->id)
+            ->set('redeemPoints', true)
+            ->set('pointsToUse', 750)
+            ->call('checkout')
+            ->assertHasNoErrors();
+
+        $vip->refresh();
+        $this->assertEquals(375, $vip->total_points); // 1100 - 750 + 25
+        $this->assertEquals(1125, $vip->lifetime_points);
+        $this->assertEquals('VIP', $vip->loyalty_tier);
+    }
 }

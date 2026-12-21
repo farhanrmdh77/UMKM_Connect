@@ -36,6 +36,8 @@ Route::middleware(['auth'])->group(function () {
 
     // Owner-only routes
     Route::middleware('role:owner')->group(function () {
+        Route::delete('/transactions/reset', [TransactionController::class, 'reset'])->name('transactions.reset');
+
         Route::get('/broadcasts', [BroadcastController::class, 'index'])->name('broadcasts.index');
         Route::post('/broadcasts', [BroadcastController::class, 'store'])->name('broadcasts.store');
         Route::post('/broadcasts/{broadcast}/resend', [BroadcastController::class, 'resend'])->name('broadcasts.resend');

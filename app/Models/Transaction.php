@@ -12,6 +12,12 @@ class Transaction extends Model
 {
     use BelongsToStore, HasFactory;
 
+    public const PAYMENT_METHODS = [
+        'cash' => 'Tunai',
+        'qris' => 'QRIS',
+        'transfer' => 'Transfer Bank',
+    ];
+
     protected $fillable = [
         'store_id',
         'customer_id',
@@ -22,6 +28,7 @@ class Transaction extends Model
         'points_used',
         'discount_amount',
         'total_paid',
+        'payment_method',
         'points_earned',
         'receipt_sent_at',
     ];
@@ -47,6 +54,11 @@ class Transaction extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function paymentMethodLabel(): string
+    {
+        return self::PAYMENT_METHODS[$this->payment_method ?? 'cash'] ?? 'Tunai';
     }
 
     public static function generateInvoiceCode(int $storeId): string

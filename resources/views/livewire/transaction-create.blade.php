@@ -13,9 +13,11 @@
             <h2 class="text-xl font-extrabold text-slate-900">Transaksi Berhasil Disimpan!</h2>
             <p class="text-sm text-slate-600 mt-1">Kode Nota: <span class="font-bold text-indigo-600">{{ $completedInvoiceCode }}</span></p>
 
-            <div class="mt-4 rounded-xl px-4 py-3 text-xs font-medium {{ $completedReceiptQueued ? 'bg-indigo-50 text-indigo-700' : 'bg-amber-50 text-amber-800' }}">
+            <div class="mt-4 rounded-xl px-4 py-3 text-xs font-medium {{ $completedReceiptQueued ? 'bg-indigo-50 text-indigo-700' : ($completedIsWalkIn ? 'bg-slate-100 text-slate-700' : 'bg-amber-50 text-amber-800') }}">
                 @if($completedReceiptQueued)
-                    Nota digital otomatis sedang dikirim ke email pelanggan melalui antrean latar belakang.
+                    Nota digital otomatis sedang dikirim ke email pelanggan.
+                @elseif($completedIsWalkIn)
+                    Transaksi Pelanggan Umum (Walk-in) tersimpan ke omzet tanpa poin &amp; tanpa nota email.
                 @else
                     Transaksi tersimpan. Pelanggan tidak memiliki email sehingga nota digital email tidak dikirimkan.
                 @endif
@@ -47,21 +49,46 @@
             <div class="xl:col-span-7 space-y-5">
                 {{-- Step 1: Customer-Centric Selection --}}
                 <section class="rounded-2xl bg-white border border-slate-200/80 p-5 shadow-sm shadow-indigo-100/50">
-                    <div class="flex items-center justify-between gap-3 mb-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
                         <div class="flex items-center gap-2">
                             <span class="w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">1</span>
                             <h2 class="text-sm font-bold text-slate-900">Pilih atau Daftarkan Pelanggan</h2>
                         </div>
-                        @if(! $this->selectedCustomer)
-                            <button type="button" wire:click="toggleQuickCustomerForm"
-                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 transition">
-                                <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
-                                {{ $showQuickCustomerForm ? 'Tutup Form' : 'Pelanggan Baru' }}
-                            </button>
+                        @if(! $this->selectedCustomer && ! $isWalkIn)
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" wire:click="selectWalkIn"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200 transition">
+                                    <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+                                    Pelanggan Umum (Walk-in)
+                                </button>
+                                <button type="button" wire:click="toggleQuickCustomerForm"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 transition">
+                                    <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                                    {{ $showQuickCustomerForm ? 'Tutup Form' : 'Pelanggan Baru' }}
+                                </button>
+                            </div>
                         @endif
                     </div>
 
-                    @if($this->selectedCustomer)
+                    @if($isWalkIn)
+                        <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="font-bold text-slate-900">Pelanggan Umum (Walk-in)</span>
+                                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-700">
+                                        Tanpa Member
+                                    </span>
+                                </div>
+                                <div class="text-xs text-slate-600 mt-1">
+                                    Omzet tercatat penuh &bull; Tanpa poin loyalitas &amp; tanpa nota email
+                                </div>
+                            </div>
+                            <button type="button" wire:click="clearCustomer"
+                                    class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-600 hover:text-indigo-600 hover:border-indigo-200 transition self-start sm:self-center">
+                                Pilih Member
+                            </button>
+                        </div>
+                    @elseif($this->selectedCustomer)
                         @php $c = $this->selectedCustomer; @endphp
                         <div class="rounded-xl bg-indigo-50/70 border border-indigo-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div>
@@ -157,8 +184,8 @@
                     @endif
                 </section>
 
-                {{-- Step 2: Service Catalog --}}
-                <section class="rounded-2xl bg-white border border-slate-200/80 p-5 shadow-sm shadow-indigo-100/50 {{ ! $this->selectedCustomer ? 'opacity-60' : '' }}">
+                {{-- Step 2: Service Catalog (Always unlocked for fast <30s cashier flow) --}}
+                <section class="rounded-2xl bg-white border border-slate-200/80 p-5 shadow-sm shadow-indigo-100/50">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                         <div class="flex items-center gap-2">
                             <span class="w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">2</span>
@@ -177,8 +204,7 @@
                                 <button type="button"
                                         wire:key="srv-{{ $service->id }}"
                                         wire:click="addService({{ $service->id }})"
-                                        @disabled(! $this->selectedCustomer)
-                                        class="text-left p-4 rounded-xl border transition flex flex-col justify-between gap-2 {{ $inCartQty > 0 ? 'border-indigo-500 bg-indigo-50/50 ring-1 ring-indigo-500' : 'border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40' }} disabled:cursor-not-allowed">
+                                        class="text-left p-4 rounded-xl border transition flex flex-col justify-between gap-2 {{ $inCartQty > 0 ? 'border-indigo-500 bg-indigo-50/50 ring-1 ring-indigo-500' : 'border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40' }}">
                                     <div class="flex items-start justify-between gap-2">
                                         <div class="font-bold text-sm text-slate-900">{{ $service->name }}</div>
                                         @if($inCartQty > 0)
@@ -235,12 +261,30 @@
                         </div>
                     @else
                         <div class="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500">
-                            Keranjang layanan masih kosong. Pilih pelanggan lalu klik layanan di sebelah kiri.
+                            Keranjang layanan masih kosong. Klik layanan di sebelah kiri untuk menambahkan.
                         </div>
                     @endif
 
+                    {{-- Metode Pembayaran --}}
+                    <div class="space-y-2">
+                        <div class="text-xs font-bold text-slate-700">Metode Pembayaran</div>
+                        <div class="grid grid-cols-3 gap-2">
+                            @foreach(\App\Models\Transaction::PAYMENT_METHODS as $methodKey => $methodLabel)
+                                <button type="button"
+                                        wire:click="$set('paymentMethod', '{{ $methodKey }}')"
+                                        class="px-3 py-2 rounded-xl text-xs font-semibold border transition {{ $paymentMethod === $methodKey ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm' : 'bg-white border-slate-200 text-slate-700 hover:bg-indigo-50' }}">
+                                    {{ $methodLabel }}
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+
                     {{-- Decision Engine Penukaran Poin (PRD Section 3.4) --}}
-                    @if($this->selectedCustomer)
+                    @if($isWalkIn)
+                        <div class="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-[11px] text-slate-600">
+                            Mode <strong>Pelanggan Umum (Walk-in)</strong>: tidak ada penukaran maupun penambahan poin loyalitas.
+                        </div>
+                    @elseif($this->selectedCustomer)
                         <div class="rounded-xl bg-indigo-50/60 border border-indigo-100 p-4 space-y-3">
                             <div class="flex items-center justify-between gap-2">
                                 <div>
@@ -286,27 +330,33 @@
                             <span>Subtotal Layanan</span>
                             <span class="font-semibold text-slate-900">Rp {{ number_format($this->subtotal, 0, ',', '.') }}</span>
                         </div>
-                        <div class="flex justify-between text-emerald-600">
-                            <span>Diskon Tukar Poin ({{ number_format($this->effectivePointsUsed) }} pt)</span>
-                            <span class="font-semibold">- Rp {{ number_format($this->discountAmount, 0, ',', '.') }}</span>
-                        </div>
+                        @if(! $isWalkIn)
+                            <div class="flex justify-between text-emerald-600">
+                                <span>Diskon Tukar Poin ({{ number_format($this->effectivePointsUsed) }} pt)</span>
+                                <span class="font-semibold">- Rp {{ number_format($this->discountAmount, 0, ',', '.') }}</span>
+                            </div>
+                        @endif
                         <div class="flex justify-between text-base font-extrabold text-slate-900 pt-2 border-t border-slate-100">
                             <span>Total Bayar</span>
                             <span class="text-indigo-600">Rp {{ number_format($this->totalPaid, 0, ',', '.') }}</span>
                         </div>
-                        <div class="flex justify-between text-xs text-indigo-700 bg-indigo-50 rounded-xl px-3 py-2 font-semibold">
-                            <span>Estimasi Poin Didapat</span>
-                            <span>+{{ number_format($this->pointsEarned) }} Poin</span>
-                        </div>
+                        @if(! $isWalkIn)
+                            <div class="flex justify-between text-xs text-indigo-700 bg-indigo-50 rounded-xl px-3 py-2 font-semibold">
+                                <span>Estimasi Poin Didapat</span>
+                                <span>+{{ number_format($this->pointsEarned) }} Poin</span>
+                            </div>
+                        @endif
                     </div>
 
                     <button type="button"
                             wire:click="checkout"
                             wire:loading.attr="disabled"
-                            @disabled(! $this->selectedCustomer || empty($cart))
+                            @disabled((! $isWalkIn && ! $this->selectedCustomer) || empty($cart))
                             class="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-indigo-600 text-white text-sm font-bold shadow-sm shadow-indigo-100/50 hover:bg-indigo-700 active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed">
                         <i data-lucide="check-circle" class="w-4 h-4"></i>
-                        <span wire:loading.remove wire:target="checkout">Simpan Transaksi &amp; Kirim Nota</span>
+                        <span wire:loading.remove wire:target="checkout">
+                            {{ $isWalkIn ? 'Simpan Transaksi Walk-in' : 'Simpan Transaksi & Kirim Nota' }}
+                        </span>
                         <span wire:loading wire:target="checkout">Memproses Transaksi...</span>
                     </button>
                 </section>

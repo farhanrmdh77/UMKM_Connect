@@ -24,6 +24,7 @@ class Store extends Model
         'smtp_encryption',
         'point_value_idr',
         'vip_points_threshold',
+        'vip_spent_threshold',
     ];
 
     protected $hidden = [
@@ -37,6 +38,7 @@ class Store extends Model
             'smtp_password' => 'encrypted',
             'point_value_idr' => 'integer',
             'vip_points_threshold' => 'integer',
+            'vip_spent_threshold' => 'integer',
         ];
     }
 

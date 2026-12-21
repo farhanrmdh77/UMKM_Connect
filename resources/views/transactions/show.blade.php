@@ -53,12 +53,12 @@
                     <div>
                         <div class="text-slate-500">Pelanggan</div>
                         <div class="font-bold text-slate-900 mt-0.5">
-                            {{ $transaction->customer?->name }}
+                            {{ $transaction->customer?->name ?? 'Pelanggan Umum (Walk-in)' }}
                             @if($transaction->customer?->trashed())
                                 <span class="text-[11px] font-normal text-slate-400">(Akun dihapus)</span>
                             @endif
                         </div>
-                        <div class="text-slate-600">{{ $transaction->customer?->whatsapp_number }}</div>
+                        <div class="text-slate-600">{{ $transaction->customer?->whatsapp_number ?? 'Transaksi tanpa member' }}</div>
                         @if($transaction->customer && ! $transaction->customer->trashed() && $transaction->customer->email)
                             <div class="text-slate-500">{{ $transaction->customer->email }}</div>
                         @endif
@@ -66,7 +66,7 @@
                     <div class="text-right">
                         <div class="text-slate-500">Tanggal Transaksi</div>
                         <div class="font-bold text-slate-900 mt-0.5">{{ $transaction->created_at?->format('d M Y, H:i') }}</div>
-                        <div class="text-slate-600 mt-1">Kasir: {{ $transaction->user?->name ?? '-' }}</div>
+                        <div class="text-slate-600 mt-1">Kasir: {{ $transaction->user?->name ?? '-' }} &bull; {{ $transaction->paymentMethodLabel() }}</div>
                     </div>
                 </div>
 
@@ -108,16 +108,22 @@
                     </div>
                 </div>
 
-                <div class="rounded-xl bg-indigo-50 border border-indigo-100 p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div>
-                        <span class="font-semibold text-indigo-900">Poin Didapat:</span>
-                        <span class="font-bold text-indigo-700">+{{ number_format($transaction->points_earned) }} poin</span>
+                @if($transaction->customer)
+                    <div class="rounded-xl bg-indigo-50 border border-indigo-100 p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div>
+                            <span class="font-semibold text-indigo-900">Poin Didapat:</span>
+                            <span class="font-bold text-indigo-700">+{{ number_format($transaction->points_earned) }} poin</span>
+                        </div>
+                        <div>
+                            <span class="font-semibold text-indigo-900">Saldo Poin Pelanggan Saat Ini:</span>
+                            <span class="font-bold text-indigo-700">{{ number_format($transaction->customer->total_points) }} poin</span>
+                        </div>
                     </div>
-                    <div>
-                        <span class="font-semibold text-indigo-900">Saldo Poin Pelanggan Saat Ini:</span>
-                        <span class="font-bold text-indigo-700">{{ number_format($transaction->customer?->total_points ?? 0) }} poin</span>
+                @else
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 text-xs text-slate-600 text-center">
+                        Transaksi <strong>Pelanggan Umum (Walk-in)</strong> &mdash; tidak terhubung ke poin loyalitas member.
                     </div>
-                </div>
+                @endif
             </div>
         </div>
     </div>
